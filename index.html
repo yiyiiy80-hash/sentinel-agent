@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sentinel — An autonomous sentinel for Solana's long tail</title>
+<meta name="description" content="An autonomous agent that scans Solana long-tail pools with live CoinGecko onchain data every 60 seconds, decides ALERT / WATCH / IGNORE with transparent rules R1–R5, and writes a sourced memo each cycle. No human in the loop.">
+<link rel="stylesheet" href="assets/css/style.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90' fill='%23ffb454'%3E⬢%3C/text%3E%3C/svg%3E">
+</head>
+<body>
+<header class="top">
+  <div class="brand"><span class="logo" aria-hidden="true">⬢</span> Sentinel</div>
+  <div class="badge" id="agentBadge" role="status" aria-live="polite" aria-label="Agent state">
+    <span class="pulse" id="pulseDot" aria-hidden="true"></span><span id="badgeText">AGENT STARTING…</span>
+  </div>
+</header>
+<main>
+  <section class="hero">
+    <h1>An autonomous sentinel<br>for <span class="accent">Solana's long tail.</span></h1>
+    <p class="sub">New pools launch every minute; some are liquidity traps, volume mirages
+    or exit rushes. Sentinel scans live CoinGecko onchain data <b>every 60 seconds, on its
+    own</b>, decides <b>ALERT / WATCH / IGNORE</b> per pool under transparent rules, and
+    writes a sourced memo each cycle — no human in the loop, nothing to click.</p>
+
+    <div class="statusbar" aria-label="Agent status">
+      <div class="sb"><small>Agent state</small><strong id="sbState">STARTING</strong></div>
+      <div class="sb"><small>Last cycle</small><strong id="sbLast">—</strong></div>
+      <div class="sb"><small>Next cycle</small><strong id="sbNext">now</strong></div>
+      <div class="sb"><small>Data source</small><strong id="sbSource">CoinGecko onchain</strong></div>
+    </div>
+
+    <div class="controls">
+      <button id="runBtn" type="button">▶ Run agent now</button>
+      <button id="autoBtn" type="button" class="ghost" aria-pressed="true">⏸ Pause autonomous mode</button>
+      <span class="hint" id="nextRun" role="status"></span>
+    </div>
+    <p id="status" class="status" role="alert"></p>
+
+    <div class="stats" aria-label="Last scan results">
+      <div class="stat"><span id="statScanned">–</span><small>pools scanned<br>(last cycle)</small></div>
+      <div class="stat alert"><span id="statAlerts">–</span><small>ALERT<br>(last cycle)</small></div>
+      <div class="stat watch"><span id="statWatches">–</span><small>WATCH<br>(last cycle)</small></div>
+      <div class="stat"><span id="statIgnored">–</span><small>IGNORE<br>(last cycle)</small></div>
+      <div class="stat"><span id="statCycles">0</span><small>cycles this<br>session</small></div>
+    </div>
+  </section>
+
+  <section class="grid">
+    <div class="panel">
+      <h2>Latest decisions <span class="panel-sub" id="decisionsMeta">waiting for first scan…</span></h2>
+      <div id="decisions" class="decisions" aria-live="polite">
+        <p class="dim">⏳ The agent is scanning Solana pools right now — decisions appear here automatically.</p>
+      </div>
+    </div>
+    <div class="panel">
+      <h2>Agent memo <button id="copyMemo" type="button" class="ghost small" aria-label="Copy agent memo to clipboard">Copy</button></h2>
+      <pre id="memo" class="memo" tabindex="0" aria-label="Agent memo with sources">Waiting for the first cycle…</pre>
+      <h2 class="mt">Live decision log <span class="panel-sub" id="logMeta"></span></h2>
+      <div id="log" class="log" aria-live="polite" aria-label="Decision log"></div>
+      <h2 class="mt">Cycle history <span class="panel-sub" id="historyMeta"></span></h2>
+      <div id="history" class="log" aria-label="Previous cycles stored in this browser"></div>
+    </div>
+  </section>
+
+  <section class="rules" aria-labelledby="rulesTitle">
+    <h2 id="rulesTitle" class="section-title">The policy: five transparent rules</h2>
+    <p class="section-sub">Honest autonomy — Sentinel is a deterministic rule engine, <b>not an LLM</b> and
+    not fake AI. Same data in → same decision out. It never executes trades, never asks for
+    keys or wallet access, and every decision names the rule and the exact figures that fired.
+    The whole policy is one small, unit-tested file (<code>assets/js/policy.js</code>).</p>
+    <div class="rules-grid">
+      <article class="rule alert-rule"><h3><span class="tag ALERT">ALERT</span> R1 · Liquidity trap</h3>
+        <p class="threshold">Fires when FDV &gt; 40× pool reserve and reserve &lt; $100k.</p>
+        <p>The paper valuation dwarfs the real money in the pool. A small sell can crash the
+        price — the exit door is far narrower than the headline number suggests.</p></article>
+      <article class="rule alert-rule"><h3><span class="tag ALERT">ALERT</span> R2 · Volume mirage</h3>
+        <p class="threshold">Fires when 24h volume &gt; 25× reserve and reserve &lt; $150k.</p>
+        <p>A full day of trading churns the entire reserve dozens of times. That is churn
+        (wash trading or bots), not depth — the volume is a mirage.</p></article>
+      <article class="rule alert-rule"><h3><span class="tag ALERT">ALERT</span> R3 · Exit rush</h3>
+        <p class="threshold">Fires when &gt;62% of 1h trades are sells, price is down &gt;8% in 1h, reserve &lt; $200k.</p>
+        <p>Sellers dominate while the price falls on a thin pool: an exit rush in progress,
+        caught while it is happening instead of after.</p></article>
+      <article class="rule watch-rule"><h3><span class="tag WATCH">WATCH</span> R4 · New pool, real money</h3>
+        <p class="threshold">Fires when pool is &lt;6h old, reserve &gt; $20k and FDV &lt; 25× reserve.</p>
+        <p>Most newborn pools are noise. One that already attracted real reserve at a sane
+        valuation is worth watching before the crowd notices.</p></article>
+      <article class="rule watch-rule"><h3><span class="tag WATCH">WATCH</span> R5 · Momentum with depth</h3>
+        <p class="threshold">Fires when price moved &gt;20% in 1h on reserve &gt; $50k.</p>
+        <p>A strong move backed by actual liquidity is a signal; the same move on an empty
+        pool is just one wallet. Depth separates the two.</p></article>
+      <article class="rule"><h3><span class="tag IGNORE">IGNORE</span> No rule fired</h3>
+        <p class="threshold">Everything else, every cycle.</p>
+        <p>Silence is a decision too. Healthy pools (deep reserve backing the valuation) and
+        unremarkable ones are logged as IGNORE with the reason, so the log is complete.</p></article>
+    </div>
+  </section>
+
+  <section class="how">
+    <div class="how-card"><h3>How CoinGecko API is used</h3>
+      <p>Every cycle pulls <code>GET /onchain/networks/solana/trending_pools</code> and
+      <code>GET /onchain/networks/solana/new_pools</code> — reserve, FDV, 24h volume,
+      price change and buy/sell counts. Those fields drive rules R1–R5 and every figure
+      in the memo. Requests go through a same-origin proxy with edge caching; the API key
+      stays server-side and never reaches the browser.</p></div>
+    <div class="how-card"><h3>How Solana is used</h3>
+      <p>Sentinel watches Solana mainnet pools only — the long tail where new tokens launch
+      every minute and liquidity traps form. Every alert cites the exact pool address, so
+      anyone can verify it onchain. Read-only: no trades, no wallet, no keys.</p></div>
+    <div class="how-card"><h3>Honest limits</h3>
+      <p>If no CoinGecko API key is configured, the proxy falls back to GeckoTerminal's
+      public API — CoinGecko's own onchain dataset, same shape — and the status bar above
+      says which source served the last cycle. Data is onchain market data, can lag or be
+      manipulated by pool creators, and rules are heuristics: <b>this is a watchdog, not
+      financial advice</b>. If one endpoint fails, the cycle degrades to the other and says so.</p></div>
+  </section>
+</main>
+<footer>
+  <span>Sentinel · Superteam × CoinGecko Long Tail · AI Agents track</span>
+  <span class="attrib">Data by CoinGecko API</span>
+  <span>Not financial advice · read-only · no keys, no trades</span>
+</footer>
+<script type="module" src="assets/js/app.js"></script>
+</body>
+</html>

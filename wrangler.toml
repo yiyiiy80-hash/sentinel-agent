@@ -1,0 +1,7 @@
+# Cloudflare Pages — Sentinel Agent
+# Deploy: npx wrangler pages deploy .  (no build command, output = repo root)
+# Optional secret: COINGECKO_API_KEY (+ COINGECKO_PLAN=demo|pro).
+# Without it, the worker uses GeckoTerminal's public API (CoinGecko onchain).
+name = "sentinel-agent-long-tail"
+compatibility_date = "2026-12-01"
+pages_build_output_dir = "."
