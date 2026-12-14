@@ -39,3 +39,36 @@ assert.strictEqual(n.address,'ABC'); assert.ok(Math.abs(n.reserveUsd-12345.6)<0.
 assert.strictEqual(n.buys1h,7); assert.strictEqual(n.source,'new');
 assert.strictEqual(normalizePool({}, 'trending').reserveUsd, 0);
 console.log('policy tests: ALL PASS');
+
+// ── summarizeCycle + annotateChanges (console summary / change flags) ──
+import { summarizeCycle, annotateChanges } from '../assets/js/policy.js';
+const sumCycle = runCycle([
+  base, // healthy, FDV/reserve 4x
+  { ...base, address:'Y', name:'TRAP2 / SOL', source:'new', reserveUsd:10_000, fdvUsd:1_000_000, volume24hUsd:500_000 },
+]);
+const sum = summarizeCycle(sumCycle);
+assert.strictEqual(sum.totalReserveUsd, 510_000);
+assert.strictEqual(sum.bySource.trending, 1); assert.strictEqual(sum.bySource.new, 1);
+assert.ok(sum.medianFdvPerReserve > 4 && sum.medianFdvPerReserve < 100); // median of 4x and 100x = 52x
+assert.strictEqual(sum.medianFdvPerReserve, 52);
+assert.ok(sum.ruleCounts.R1 >= 1 && sum.rulesFired >= 1);
+assert.strictEqual(sum.topRisk.name, 'TRAP2 / SOL');
+assert.strictEqual(summarizeCycle(runCycle([])).medianFdvPerReserve, null);
+assert.strictEqual(summarizeCycle(runCycle([])).topRisk, null);
+// sellPressure is exposed for the decision cards
+assert.ok(Math.abs(evaluatePool({ ...base, buys1h:25, sells1h:75 }).sellPressure - 0.75) < 1e-9);
+// change flags: first cycle none; then new / escalated / cooled / same
+const ev = sumCycle.evaluated;
+assert.ok(annotateChanges(ev, null).every(e => e.change === null));
+const flagged = annotateChanges(ev, { X:'WATCH', Z:'ALERT' });
+assert.strictEqual(flagged.find(e => e.address === 'Y').change, 'new');
+assert.strictEqual(flagged.find(e => e.address === 'X').change, 'cooled'); // WATCH -> IGNORE
+const esc2 = annotateChanges([{ address:'A', decision:'ALERT' }, { address:'B', decision:'WATCH' }],
+  { A:'WATCH', B:'WATCH' });
+assert.strictEqual(esc2[0].change, 'escalated'); assert.strictEqual(esc2[1].change, 'same');
+// richer memo: summary figures + change tally
+const memo2 = memoFor(sumCycle, { changes:{ new:3, escalated:1, cooled:2 } });
+assert.ok(memo2.includes('Reserve scanned') && memo2.includes('Median FDV/reserve'));
+assert.ok(memo2.includes('Rules fired') && memo2.includes('Highest risk'));
+assert.ok(memo2.includes('Since last cycle: 3 new'));
+console.log('summary/change tests: ALL PASS');

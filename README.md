@@ -9,17 +9,28 @@ watch all of them. Sentinel does — on its own, every 60 seconds.
 
 **Open the page and the agent is already working.** No click needed:
 the first cycle runs on load and autonomous mode is ON by default, with a
-live status bar (agent state, last cycle, next cycle countdown, data
-source) and the last scan's figures up top (pools scanned, ALERT, WATCH,
-IGNORE).
+live agent console up top: the Scan → Evaluate → Decide → Memo → Log loop
+lighting up stage by stage, agent state, last cycle, next-cycle countdown
+(with progress bar), per-feed health (trending/new, pools + latency, or the
+failure), data source, the last scan's figures (pools scanned, ALERT, WATCH,
+IGNORE) and a decision-mix bar. Below it, a cycle summary strip: total
+reserve scanned, median FDV÷reserve, highest-risk pool, and the R1–R5 tally.
 
 Every cycle the agent autonomously:
 1. **Scans** Solana `trending_pools` + `new_pools` from CoinGecko onchain data.
 2. **Evaluates** each pool against a transparent rule policy (R1–R5).
-3. **Decides** ALERT / WATCH / IGNORE with the exact figures that fired.
-4. **Writes a memo** citing endpoints, pool addresses, figures and timestamp.
-5. **Logs** every actionable decision (time, pool, reasons, figures) and the
-   cycle summary; both persist in `localStorage` across visits, with counts.
+3. **Decides** ALERT / WATCH / IGNORE with the exact figures that fired, and
+   flags what changed since the previous cycle (NEW / ▲ ESCALATED / ▼ COOLED).
+4. **Writes a memo** citing endpoints, pool addresses, figures, timestamp,
+   reserve/volume totals, median FDV÷reserve, rule tally and change counts.
+   Copy it or download it as .txt.
+5. **Logs** every actionable decision (time, pool, reasons, figures, change
+   flag) and the cycle summary; both persist in `localStorage` across
+   visits, with counts, a stacked-bar cycle history, log export and clear.
+
+Decision cards are filterable (All / ALERT / WATCH / IGNORE + search) and show
+a risk meter plus reserve, FDV, FDV÷reserve, volume÷reserve, 1h/24h price,
+1h sell share and pool age, with a Solscan link to verify each pool onchain.
 
 "Run agent now" triggers a cycle immediately; autonomous mode can be paused.
 
@@ -51,7 +62,7 @@ always labelled in text (never colour-only), no horizontal overflow at 390px.
 The Cloudflare worker proxies CoinGecko server-side. With a
 `COINGECKO_API_KEY` secret it calls `api.coingecko.com`; otherwise it uses
 GeckoTerminal's public API (CoinGecko's onchain dataset, same shape) so the
-demo is live with zero secrets. The status bar and every memo state which
+demo is live with zero secrets. The console and every memo state which
 source served the cycle (`x-sentinel-source` header).
 
 ## Run locally

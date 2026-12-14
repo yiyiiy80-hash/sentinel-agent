@@ -64,7 +64,7 @@ export function evaluatePool(p, now = Date.now()) {
   const risk = Math.min(100, Math.round(
     Math.min(45, fdvPerReserve) + Math.min(30, volPerReserve) + Math.max(0, (sellPressure - 0.5) * 60)
   ));
-  return { ...p, decision, reasons, risk, fdvPerReserve, volPerReserve, ageHours };
+  return { ...p, decision, reasons, risk, fdvPerReserve, volPerReserve, ageHours, sellPressure };
 }
 
 export function runCycle(pools, now = Date.now()) {
@@ -80,6 +80,48 @@ export function runCycle(pools, now = Date.now()) {
   };
 }
 
+
+// Aggregate figures for the console summary + memo. Pure and unit-tested.
+export function summarizeCycle(cycle) {
+  const ev = cycle.evaluated || [];
+  const finite = ev.map((e) => e.fdvPerReserve).filter(Number.isFinite).sort((a, b) => a - b);
+  const median = finite.length
+    ? (finite.length % 2 ? finite[(finite.length - 1) / 2]
+       : (finite[finite.length / 2 - 1] + finite[finite.length / 2]) / 2)
+    : null;
+  const ruleCounts = { R1: 0, R2: 0, R3: 0, R4: 0, R5: 0 };
+  for (const e of ev) for (const r of e.reasons) {
+    const m = r.match(/^(R[1-5])\b/); if (m) ruleCounts[m[1]]++;
+  }
+  const top = ev.length ? [...ev].sort((a, b) => b.risk - a.risk)[0] : null;
+  return {
+    totalReserveUsd: ev.reduce((t, e) => t + (e.reserveUsd || 0), 0),
+    totalVolume24hUsd: ev.reduce((t, e) => t + (e.volume24hUsd || 0), 0),
+    medianFdvPerReserve: median,
+    ruleCounts,
+    rulesFired: Object.values(ruleCounts).reduce((t, n) => t + n, 0),
+    topRisk: top ? { name: top.name, risk: top.risk, decision: top.decision, address: top.address } : null,
+    bySource: {
+      trending: ev.filter((e) => e.source === 'trending').length,
+      new: ev.filter((e) => e.source === 'new').length,
+    },
+  };
+}
+
+const RANK = { IGNORE: 0, WATCH: 1, ALERT: 2 };
+// Flag what changed vs. the previous cycle. `previous` is {address: decision}
+// or null on the first cycle (no flags — everything would be "new").
+export function annotateChanges(evaluated, previous) {
+  return evaluated.map((e) => {
+    if (!previous) return { ...e, change: null };
+    const before = previous[e.address];
+    const change = before === undefined ? 'new'
+      : RANK[e.decision] > RANK[before] ? 'escalated'
+      : RANK[e.decision] < RANK[before] ? 'cooled' : 'same';
+    return { ...e, change, previousDecision: before ?? null };
+  });
+}
+
 export function memoFor(cycle, meta = {}) {
   const sources = meta.sources?.length ? meta.sources : [
     'GET /onchain/networks/solana/trending_pools',
@@ -91,6 +133,12 @@ export function memoFor(cycle, meta = {}) {
     `Decisions: ${cycle.alerts.length} ALERT · ${cycle.watches.length} WATCH · ${cycle.ignored} IGNORE.`,
     `Sources: ${sources.join('  ·  ')}${meta.sourceLabel ? `  [served by: ${meta.sourceLabel}]` : ''}`,
   ];
+  const sum = summarizeCycle(cycle);
+  lines.push(`Reserve scanned: $${fmt(sum.totalReserveUsd)} across ${sum.bySource.trending} trending + ${sum.bySource.new} new pools · 24h volume $${fmt(sum.totalVolume24hUsd)}.`);
+  if (sum.medianFdvPerReserve !== null) lines.push(`Median FDV/reserve: ${sum.medianFdvPerReserve.toFixed(1)}x (paper value vs. money in pool).`);
+  lines.push(`Rules fired: ${Object.entries(sum.ruleCounts).map(([k, v]) => `${k}×${v}`).join(' · ')}.`);
+  if (sum.topRisk) lines.push(`Highest risk: ${sum.topRisk.name} — ${sum.topRisk.risk}/100 (${sum.topRisk.decision}).`);
+  if (meta.changes) lines.push(`Since last cycle: ${meta.changes.new} new pool(s), ${meta.changes.escalated} escalation(s), ${meta.changes.cooled} cooled down.`);
   if (meta.degraded) lines.push(`⚠ Degraded cycle: ${meta.degraded}`);
   for (const a of cycle.alerts.slice(0, 5)) {
     lines.push(`\n🚨 ALERT ${a.name} — risk ${a.risk}/100`);

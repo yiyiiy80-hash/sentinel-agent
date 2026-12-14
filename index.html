@@ -6,65 +6,130 @@
 <title>Sentinel — An autonomous sentinel for Solana's long tail</title>
 <meta name="description" content="An autonomous agent that scans Solana long-tail pools with live CoinGecko onchain data every 60 seconds, decides ALERT / WATCH / IGNORE with transparent rules R1–R5, and writes a sourced memo each cycle. No human in the loop.">
 <link rel="stylesheet" href="assets/css/style.css">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90' fill='%23ffb454'%3E⬢%3C/text%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='38' fill='none' stroke='%23b45309' stroke-width='10'/%3E%3Ccircle cx='50' cy='50' r='12' fill='%23b91c1c'/%3E%3C/svg%3E">
 </head>
 <body>
-<header class="top">
-  <div class="brand"><span class="logo" aria-hidden="true">⬢</span> Sentinel</div>
-  <div class="badge" id="agentBadge" role="status" aria-live="polite" aria-label="Agent state">
-    <span class="pulse" id="pulseDot" aria-hidden="true"></span><span id="badgeText">AGENT STARTING…</span>
+<header class="topbar">
+  <div class="topbar-in">
+    <div class="brand"><span class="mark" aria-hidden="true"><i></i></span>
+      <span>Sentinel<small>Solana long-tail watch</small></span></div>
+    <nav class="topnav" aria-label="Page sections">
+      <a href="#console">Live console</a><a href="#decisionsPanel">Decisions</a>
+      <a href="#memoPanel">Memo &amp; log</a><a href="#rulesTitle">Policy R1–R5</a>
+    </nav>
+    <div class="badge" id="agentBadge" role="status" aria-live="polite" aria-label="Agent state">
+      <span class="pulse" id="pulseDot" aria-hidden="true"></span><span id="badgeText">AGENT STARTING…</span>
+    </div>
   </div>
 </header>
+
 <main>
   <section class="hero">
-    <h1>An autonomous sentinel<br>for <span class="accent">Solana's long tail.</span></h1>
-    <p class="sub">New pools launch every minute; some are liquidity traps, volume mirages
-    or exit rushes. Sentinel scans live CoinGecko onchain data <b>every 60 seconds, on its
-    own</b>, decides <b>ALERT / WATCH / IGNORE</b> per pool under transparent rules, and
-    writes a sourced memo each cycle — no human in the loop, nothing to click.</p>
-
-    <div class="statusbar" aria-label="Agent status">
-      <div class="sb"><small>Agent state</small><strong id="sbState">STARTING</strong></div>
-      <div class="sb"><small>Last cycle</small><strong id="sbLast">—</strong></div>
-      <div class="sb"><small>Next cycle</small><strong id="sbNext">now</strong></div>
-      <div class="sb"><small>Data source</small><strong id="sbSource">CoinGecko onchain</strong></div>
+    <div class="hero-copy">
+      <p class="kicker">AI Agents · Superteam × CoinGecko Long Tail</p>
+      <h1>An autonomous sentinel for <em>Solana&rsquo;s long tail.</em></h1>
+      <p class="sub">New pools launch every minute; some are liquidity traps, volume mirages
+      or exit rushes. Sentinel scans live CoinGecko onchain data <b>every 60 seconds, on its
+      own</b>, decides <b>ALERT / WATCH / IGNORE</b> per pool under five transparent rules,
+      flags what changed since the last cycle, and writes a sourced memo — no human in the
+      loop, nothing to click.</p>
+      <div class="controls">
+        <button id="runBtn" type="button">▶ Run agent now</button>
+        <button id="autoBtn" type="button" class="ghost" aria-pressed="true">⏸ Pause autonomous mode</button>
+      </div>
+      <p class="hint" id="nextRun" role="status">First cycle starts on page load.</p>
+      <p id="status" class="status" role="alert"></p>
+      <ul class="hero-points">
+        <li><b>Honest autonomy</b> — deterministic rules, not LLM theatre</li>
+        <li><b>Auditable</b> — every decision names its rule and figures</li>
+        <li><b>Read-only</b> — no trades, no wallet, no keys</li>
+      </ul>
     </div>
 
-    <div class="controls">
-      <button id="runBtn" type="button">▶ Run agent now</button>
-      <button id="autoBtn" type="button" class="ghost" aria-pressed="true">⏸ Pause autonomous mode</button>
-      <span class="hint" id="nextRun" role="status"></span>
-    </div>
-    <p id="status" class="status" role="alert"></p>
+    <aside class="console" id="console" aria-label="Agent console">
+      <div class="console-head"><span>Agent console</span><span class="console-live"><span class="pulse" aria-hidden="true"></span> live loop · 60s</span></div>
+      <ol class="loop" id="loopSteps" aria-label="Agent loop stages">
+        <li data-step="scan"><b>1</b> Scan</li>
+        <li data-step="evaluate"><b>2</b> Evaluate</li>
+        <li data-step="decide"><b>3</b> Decide</li>
+        <li data-step="memo"><b>4</b> Memo</li>
+        <li data-step="log"><b>5</b> Log</li>
+      </ol>
+      <div class="statusbar" aria-label="Agent status">
+        <div class="sb"><small>Agent state</small><strong id="sbState">STARTING</strong></div>
+        <div class="sb"><small>Last cycle</small><strong id="sbLast">—</strong></div>
+        <div class="sb"><small>Next cycle</small><strong id="sbNext">now</strong></div>
+        <div class="sb"><small>Data source</small><strong id="sbSource">CoinGecko onchain</strong></div>
+      </div>
+      <div class="countdown" aria-hidden="true"><span id="countdownBar"></span></div>
+      <div class="feeds" aria-label="Feed health">
+        <div class="feed" id="feedTrending"><span class="feed-dot"></span><span class="feed-name">trending_pools</span><span class="feed-meta">waiting…</span></div>
+        <div class="feed" id="feedNew"><span class="feed-dot"></span><span class="feed-name">new_pools</span><span class="feed-meta">waiting…</span></div>
+      </div>
+      <div class="stats" aria-label="Last scan results">
+        <div class="stat"><span id="statScanned">–</span><small>pools scanned</small></div>
+        <div class="stat alert"><span id="statAlerts">–</span><small>ALERT</small></div>
+        <div class="stat watch"><span id="statWatches">–</span><small>WATCH</small></div>
+        <div class="stat"><span id="statIgnored">–</span><small>IGNORE</small></div>
+        <div class="stat"><span id="statCycles">0</span><small>cycles this session</small></div>
+      </div>
+      <div class="mix" aria-label="Decision mix of the last cycle">
+        <div class="mix-bar" id="mixBar" role="img" aria-label="Decision mix appears after the first cycle">
+          <span class="mix-alert"></span><span class="mix-watch"></span><span class="mix-ignore"></span>
+        </div>
+        <p class="mix-legend" id="mixLegend">Decision mix appears after the first cycle.</p>
+      </div>
+    </aside>
+  </section>
 
-    <div class="stats" aria-label="Last scan results">
-      <div class="stat"><span id="statScanned">–</span><small>pools scanned<br>(last cycle)</small></div>
-      <div class="stat alert"><span id="statAlerts">–</span><small>ALERT<br>(last cycle)</small></div>
-      <div class="stat watch"><span id="statWatches">–</span><small>WATCH<br>(last cycle)</small></div>
-      <div class="stat"><span id="statIgnored">–</span><small>IGNORE<br>(last cycle)</small></div>
-      <div class="stat"><span id="statCycles">0</span><small>cycles this<br>session</small></div>
-    </div>
+  <section class="summary" aria-label="Last cycle summary">
+    <div class="sum-card"><small>Total reserve scanned</small><strong id="sumReserve">–</strong><span>real money across scanned pools</span></div>
+    <div class="sum-card"><small>Median FDV ÷ reserve</small><strong id="sumMedian">–</strong><span>paper value vs. money in pool</span></div>
+    <div class="sum-card"><small>Highest-risk pool</small><strong id="sumTop">–</strong><span id="sumTopMeta">waiting for first scan</span></div>
+    <div class="sum-card"><small>Rules fired</small><strong id="sumRules">–</strong><span id="sumRulesMeta">R1–R5 tally, last cycle</span></div>
   </section>
 
   <section class="grid">
-    <div class="panel">
+    <div class="panel" id="decisionsPanel">
       <h2>Latest decisions <span class="panel-sub" id="decisionsMeta">waiting for first scan…</span></h2>
+      <div class="filters" role="group" aria-label="Filter decisions">
+        <button type="button" class="chip is-on" data-filter="ALL" aria-pressed="true">All</button>
+        <button type="button" class="chip" data-filter="ALERT" aria-pressed="false">ALERT</button>
+        <button type="button" class="chip" data-filter="WATCH" aria-pressed="false">WATCH</button>
+        <button type="button" class="chip" data-filter="IGNORE" aria-pressed="false">IGNORE</button>
+        <label class="search"><span class="sr-only">Search pools by name or address</span>
+          <input id="searchBox" type="search" placeholder="Search pool or address…" autocomplete="off"></label>
+      </div>
+      <p class="change-note" id="changeNote">Changes vs. the previous cycle (NEW / ESCALATED) are flagged on each card from the second cycle on.</p>
       <div id="decisions" class="decisions" aria-live="polite">
         <p class="dim">⏳ The agent is scanning Solana pools right now — decisions appear here automatically.</p>
       </div>
     </div>
-    <div class="panel">
-      <h2>Agent memo <button id="copyMemo" type="button" class="ghost small" aria-label="Copy agent memo to clipboard">Copy</button></h2>
+
+    <div class="panel" id="memoPanel">
+      <h2>Agent memo
+        <span class="btn-row">
+          <button id="copyMemo" type="button" class="ghost small" aria-label="Copy agent memo to clipboard">Copy</button>
+          <button id="downloadMemo" type="button" class="ghost small">Download .txt</button>
+        </span></h2>
       <pre id="memo" class="memo" tabindex="0" aria-label="Agent memo with sources">Waiting for the first cycle…</pre>
+
       <h2 class="mt">Live decision log <span class="panel-sub" id="logMeta"></span></h2>
+      <div class="btn-row log-actions">
+        <button id="exportLog" type="button" class="ghost small">Export log (.txt)</button>
+        <button id="clearLog" type="button" class="ghost small">Clear saved log &amp; history</button>
+      </div>
       <div id="log" class="log" aria-live="polite" aria-label="Decision log"></div>
+
       <h2 class="mt">Cycle history <span class="panel-sub" id="historyMeta"></span></h2>
+      <div id="historyBars" class="history-bars" aria-hidden="true"></div>
       <div id="history" class="log" aria-label="Previous cycles stored in this browser"></div>
     </div>
   </section>
 
   <section class="rules" aria-labelledby="rulesTitle">
-    <h2 id="rulesTitle" class="section-title">The policy: five transparent rules</h2>
+    <p class="kicker">The policy</p>
+    <h2 id="rulesTitle" class="section-title">Five transparent rules. No black box.</h2>
     <p class="section-sub">Honest autonomy — Sentinel is a deterministic rule engine, <b>not an LLM</b> and
     not fake AI. Same data in → same decision out. It never executes trades, never asks for
     keys or wallet access, and every decision names the rule and the exact figures that fired.
@@ -106,14 +171,15 @@
       stays server-side and never reaches the browser.</p></div>
     <div class="how-card"><h3>How Solana is used</h3>
       <p>Sentinel watches Solana mainnet pools only — the long tail where new tokens launch
-      every minute and liquidity traps form. Every alert cites the exact pool address, so
-      anyone can verify it onchain. Read-only: no trades, no wallet, no keys.</p></div>
+      every minute and liquidity traps form. Every alert cites the exact pool address
+      (linked to Solscan), so anyone can verify it onchain. Read-only: no trades, no wallet, no keys.</p></div>
     <div class="how-card"><h3>Honest limits</h3>
-      <p>If no CoinGecko API key is configured, the proxy falls back to GeckoTerminal's
-      public API — CoinGecko's own onchain dataset, same shape — and the status bar above
+      <p>If no CoinGecko API key is configured, the proxy falls back to GeckoTerminal&rsquo;s
+      public API — CoinGecko&rsquo;s own onchain dataset, same shape — and the console above
       says which source served the last cycle. Data is onchain market data, can lag or be
       manipulated by pool creators, and rules are heuristics: <b>this is a watchdog, not
-      financial advice</b>. If one endpoint fails, the cycle degrades to the other and says so.</p></div>
+      financial advice</b>. If one endpoint fails, the cycle degrades to the other feed,
+      marks it in the console and the memo, and keeps its schedule.</p></div>
   </section>
 </main>
 <footer>
